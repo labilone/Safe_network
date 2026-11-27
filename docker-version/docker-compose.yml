@@ -1,0 +1,47 @@
+# tryggt-natverk: Tailscale + Pi-hole in Docker
+# https://github.com/labilone/Safe_network
+# Pi-hole shares the network of the Tailscale container, so it is only reachable over Tailscale.
+
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tailscale
+    hostname: ${TS_HOSTNAME:-pihole}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_HOSTNAME: ${TS_HOSTNAME:-pihole}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_EXTRA_ARGS: --accept-dns=false ${TS_EXTRA_ARGS:-}
+    volumes:
+      - ./data/tailscale:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      net.ipv4.ip_forward: 1
+      net.ipv6.conf.all.forwarding: 1
+    # Uncomment to also let devices on your local network use the Pi-hole:
+    # ports:
+    #   - "53:53/tcp"
+    #   - "53:53/udp"
+    restart: unless-stopped
+
+  pihole:
+    image: pihole/pihole:latest
+    container_name: pihole
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    environment:
+      TZ: ${TZ:-UTC}
+      FTLCONF_webserver_api_password: ${PIHOLE_PASSWORD}
+      FTLCONF_dns_upstreams: ${PIHOLE_UPSTREAMS:-9.9.9.9;149.112.112.112}
+      FTLCONF_dns_listeningMode: all
+    volumes:
+      - ./data/pihole:/etc/pihole
+    cap_add:
+      - SYS_NICE
+    restart: unless-stopped

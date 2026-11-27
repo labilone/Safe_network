@@ -1,0 +1,6 @@
+# Secrets – never commit these
+config.env
+.env
+
+# Docker data
+docker-version/data/
